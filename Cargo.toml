@@ -1,0 +1,17 @@
+[package]
+name = "rust_to_web"
+version = "0.1.0"
+edition = "2021"
+description = "2D Rust app compiled to WASM for GitHub Pages"
+
+[dependencies]
+macroquad = "0.4"
+
+[profile.release]
+opt-level = "z"
+strip = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+panic = "abort"
