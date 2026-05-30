@@ -18,16 +18,14 @@
             background: #12121c;
         }
 
-        body {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        canvas {
+        canvas#glcanvas {
             display: block;
-            max-width: 100%;
-            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
         }
 
         #loading {
@@ -68,16 +66,44 @@
         <div class="spinner"></div>
         <span>Loading WASM…</span>
     </div>
+    <canvas id="glcanvas" tabindex="1"></canvas>
+    <script src="https://not-fl3.github.io/miniquad-samples/mq_js_bundle.js"></script>
     <script>
+        const loading = document.getElementById("loading");
+        const loadingText = loading.querySelector("span");
+
+        function hideLoading() {
+            loading.classList.add("hidden");
+        }
+
+        function showError(message) {
+            loading.querySelector(".spinner").style.display = "none";
+            loadingText.textContent = message;
+            loadingText.style.color = "#f88";
+        }
+
+        window.addEventListener("error", (event) => {
+            showError("Failed to load WASM: " + event.message);
+        });
+
         window.addEventListener("load", () => {
             const check = setInterval(() => {
-                const canvas = document.querySelector("canvas");
-                if (canvas) {
-                    document.getElementById("loading").classList.add("hidden");
+                const canvas = document.getElementById("glcanvas");
+                if (canvas && canvas.width > 0 && canvas.height > 0) {
+                    hideLoading();
                     clearInterval(check);
                 }
             }, 100);
+
+            setTimeout(() => {
+                if (!loading.classList.contains("hidden")) {
+                    clearInterval(check);
+                    showError("Failed to load WASM — check DevTools (F12) Console.");
+                }
+            }, 15000);
         });
+
+        load("rust_to_web.wasm");
     </script>
 </body>
 </html>

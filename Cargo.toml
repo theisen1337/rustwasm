@@ -15,3 +15,7 @@ panic = "abort"
 
 [profile.dev]
 panic = "abort"
+
+# Speed up macroquad asset loading even in dev builds
+[profile.dev.package.'*']
+opt-level = 3

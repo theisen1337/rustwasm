@@ -25,11 +25,12 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
-      - name: Install Trunk
-        run: cargo install trunk --locked
-
       - name: Build WASM
-        run: trunk build --release
+        run: |
+          cargo build --target wasm32-unknown-unknown --release
+          mkdir -p dist
+          cp target/wasm32-unknown-unknown/release/rust_to_web.wasm dist/
+          cp index.html dist/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -1,9 +1,9 @@
 # Local dev / pre-push test runner for the Rust WASM app.
 #
 # Usage:
-#   .\run-local.ps1              Dev server with hot reload
-#   .\run-local.ps1 -Release     Production build + serve (matches GitHub Pages CI)
-#   .\run-local.ps1 -BuildOnly   Build release only (smoke test, no server)
+#   .\run-local.ps1              Dev build + serve
+#   .\run-local.ps1 -Release     Release build + serve (matches GitHub Pages CI)
+#   .\run-local.ps1 -BuildOnly   Build only, no server
 
 param(
     [switch]$Release,
@@ -13,14 +13,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-# Trunk rejects NO_COLOR=1 on Windows; clear it if set.
-Remove-Item Env:NO_COLOR -ErrorAction SilentlyContinue
-
 function Ensure-Prerequisites {
-    if (-not (Get-Command trunk -ErrorAction SilentlyContinue)) {
-        Write-Error "Trunk not found. Install with: cargo install trunk --locked"
-    }
-
     $wasmTarget = rustup target list --installed 2>$null | Select-String "wasm32-unknown-unknown"
     if (-not $wasmTarget) {
         Write-Host "Adding wasm32-unknown-unknown target..."
@@ -28,25 +21,45 @@ function Ensure-Prerequisites {
     }
 }
 
+function Start-StaticServer {
+    param([string]$Root, [int]$Port)
+
+    if (Get-Command basic-http-server -ErrorAction SilentlyContinue) {
+        Write-Host "Serving with basic-http-server..." -ForegroundColor DarkGray
+        basic-http-server -a 127.0.0.1 -p $Port $Root
+        return
+    }
+
+    if (Get-Command python -ErrorAction SilentlyContinue) {
+        Write-Host "Serving with python -m http.server..." -ForegroundColor DarkGray
+        Push-Location $Root
+        try {
+            python -m http.server $Port --bind 127.0.0.1
+        } finally {
+            Pop-Location
+        }
+        return
+    }
+
+    Write-Error "No static server found. Install one with: cargo install basic-http-server"
+}
+
 Ensure-Prerequisites
 
-if ($BuildOnly) {
-    Write-Host "Building release (same as GitHub Actions)..." -ForegroundColor Cyan
-    trunk build --release
-    exit $LASTEXITCODE
-}
-
 if ($Release) {
-    Write-Host "Building release (same as GitHub Actions)..." -ForegroundColor Cyan
-    trunk build --release
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-    Write-Host ""
-    Write-Host "Serving production build at http://127.0.0.1:8080/rust_to_web/" -ForegroundColor Green
-    Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
-    trunk serve --release --open
+    & "$PSScriptRoot\build.ps1" -Release
 } else {
-    Write-Host "Starting dev server at http://127.0.0.1:8080" -ForegroundColor Green
-    Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
-    trunk serve --open
+    & "$PSScriptRoot\build.ps1"
 }
+
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+if ($BuildOnly) { exit 0 }
+
+$url = "http://127.0.0.1:8080/"
+Write-Host ""
+Write-Host "Open $url" -ForegroundColor Green
+Write-Host "Press Ctrl+C to stop." -ForegroundColor DarkGray
+
+Start-Process $url
+Start-StaticServer -Root (Join-Path $PSScriptRoot "dist") -Port 8080
